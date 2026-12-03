@@ -1,76 +1,64 @@
-# MLProject: Real-Time Object Detection with COCO-SSD
+# Real-Time Object Detection
 
-This project is a React-based web application that uses TensorFlow.js and the COCO-SSD model to perform real-time object detection through a webcam feed. Detected objects are highlighted with bounding boxes, and "person" detections are specially styled for easy identification.
+A browser-based object-detection interface built with React and TensorFlow.js using the COCO-SSD model. The application uses a webcam stream and renders detected objects with bounding boxes; person detections receive distinct styling.
 
-## Table of Contents
-- [Installation](#installation)
-- [Usage](#usage)
-- [Project Structure](#project-structure)
-- [Components](#components)
-- [Dependencies](#dependencies)
+## Tech stack
 
-### Installation
+- Next.js / React application structure
+- TypeScript
+- TensorFlow.js
+- `@tensorflow-models/coco-ssd`
+- `react-webcam`
+- Bun lockfile and package scripts
 
-1. **Clone the Repository**:
-   ```bash
-   git clone https://github.com/S-Axhwin/image-detection.git
-   cd image-detection
+> The repository's package manifest is the source of truth for exact dependency versions and available scripts.
 
-2.	Install Dependencies:
-Make sure you have bun run time installed, then run:
+## Getting started
 
+### Prerequisites
+
+- Node.js compatible with the versions in the project dependencies
+- Bun (the repository includes `bun.lockb`)
+
+### Install and run
+
+```bash
+git clone https://github.com/DevaDileep/image-rec.git
+cd image-rec
 bun install
-
-
-3.	Run the Application:
-Start the development server with:
-
-bun dev
-
-
-4.	Access the Application:
-Open your web browser and go to http://localhost:3000.
-
-
-### Usage
-
-After starting the application, allow camera access when prompted. The app will:
-
-	•	Display the webcam feed with real-time object detection.
-	•	Highlight detected objects with bounding boxes, using a red bounding box for “person” detections.
-
-### Project Structure
-
-Here’s an overview of the main directories and files in the project:
-
-```
-my-app/
-├── app/
-│   ├── ai/
-│   │   └── objectDetect.tsx       # Main component for object detection
-│   ├── components/
-│   │   └── ui/
-│   │       └── theme-provider.tsx # Theme provider for UI styling
-│   ├── fonts/                     # Fonts for the app
-│   └── globals.css                # Global styles
-├── utils/
-│   └── render-predictions.ts      # Utility function for drawing bounding boxes
-├── public/                        # Public assets
-├── .eslintrc.json                 # Linter configuration
-├── package.json                   # Project dependencies
-└── README.md                      # Project documentation
+bun run dev
 ```
 
-### Components
+Open the local URL printed by the development server (typically http://localhost:3000).
 
-	•	ObjectDetection: The main component (objectDetect.tsx) that sets up the webcam feed, loads the COCO-SSD model, and displays real-time detections on a canvas overlay.
-	•	renderPredictions: A utility function in utils/render-predictions.ts that draws bounding boxes and labels for detected objects on the canvas. It highlights “person” detections with a red box.
+## Usage
 
-### Dependencies
+1. Start the development server.
+2. Open the application in a browser that supports webcam access.
+3. Grant camera permission when prompted.
+4. Point the camera at objects to view model predictions and bounding-box overlays.
 
-The main dependencies for this project include:
+## Project layout
 
-	•	React: UI library for building the interface.
-	•	TensorFlow.js: JavaScript library for machine learning.
-	•	@tensorflow-models/coco-ssd: Pre-trained object detection model.
-	•	react-webcam: Component to access the webcam.
+```text
+image-rec/
+├── app/          # Application routes and UI
+├── components/   # Reusable UI components
+├── lib/          # Shared application utilities
+├── public/       # Static assets
+├── utils/        # Prediction rendering helpers
+├── package.json
+└── README.md
+```
+
+## Ideas for further development
+
+- Add confidence-threshold and class filters.
+- Provide a clear loading and camera-permission error state.
+- Measure inference latency and frame rate on different devices.
+- Add screenshots or a short demo GIF.
+- Add tests for prediction rendering and camera lifecycle handling.
+
+## License
+
+No license is currently specified.
