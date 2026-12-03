@@ -1,102 +1,169 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import Webcam from "react-webcam";
-import { load as cocoSSDLoad, ObjectDetection as CocoSSDModel } from "@tensorflow-models/coco-ssd";
+import {
+  load as loadCocoSsd,
+  type ObjectDetection as CocoSsdModel,
+} from "@tensorflow-models/coco-ssd";
 import "@tensorflow/tfjs";
 import { renderPredictions } from "@/utils/render-predictions";
 
+type CameraFacingMode = "user" | "environment";
 
-const ObjectDetection = () => {
-    const [isLoading, setIsLoading] = useState(true);
-    const [detectInterval, setDetectInterval] = useState<NodeJS.Timeout | null>(null);
-    const [facingMode, setFacingMode] = useState<"user" | "environment">("user");
+export default function ObjectDetection() {
+  const webcamRef = useRef<Webcam>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const modelRef = useRef<CocoSsdModel | null>(null);
 
-    const webcamRef = useRef<Webcam>(null);
-    const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [modelReady, setModelReady] = useState(false);
+  const [cameraReady, setCameraReady] = useState(false);
+  const [facingMode, setFacingMode] = useState<CameraFacingMode>("user");
+  const [error, setError] = useState<string | null>(null);
 
-    async function runCoco() {
-        setIsLoading(true);
-        const net = await cocoSSDLoad();
-        setIsLoading(false);
+  useEffect(() => {
+    let cancelled = false;
 
-        const interval = setInterval(() => {
-            runObjectDetection(net);
-        }, 10);
-        setDetectInterval(interval);
+    async function loadModel() {
+      try {
+        const model = await loadCocoSsd();
+        if (!cancelled) {
+          modelRef.current = model;
+          setModelReady(true);
+        }
+      } catch (cause) {
+        if (!cancelled) {
+          setError(
+            cause instanceof Error
+              ? `Could not load the detection model: ${cause.message}`
+              : "Could not load the detection model.",
+          );
+        }
+      }
     }
 
-    async function runObjectDetection(net: CocoSSDModel) {
-        if (
-            canvasRef.current &&
-            webcamRef.current !== null &&
-            webcamRef.current.video?.readyState === 4
-        ) {
-            canvasRef.current.width = webcamRef.current.video.videoWidth;
-            canvasRef.current.height = webcamRef.current.video.videoHeight;
+    void loadModel();
 
-            const detectedObjects = await net.detect(
-                webcamRef.current.video,
-                undefined,
-                0.8
-            );
-            const context = canvasRef.current.getContext("2d");
-            renderPredictions(detectedObjects, context);
+    return () => {
+      cancelled = true;
+      modelRef.current = null;
+    };
+  }, []);
+
+  const handleUserMedia = useCallback(() => {
+    setError(null);
+    setCameraReady(true);
+  }, []);
+
+  const handleUserMediaError = useCallback(() => {
+    setCameraReady(false);
+    setError(
+      "Camera access failed. Check browser permissions and make sure no other application is using the camera.",
+    );
+  }, []);
+
+  useEffect(() => {
+    if (!modelReady || !cameraReady || !modelRef.current) return;
+
+    let active = true;
+    let animationFrame = 0;
+
+    const detectFrame = async () => {
+      const video = webcamRef.current?.video;
+      const canvas = canvasRef.current;
+      const model = modelRef.current;
+
+      if (!active) return;
+
+      if (video && canvas && model && video.readyState >= 2) {
+        const width = video.videoWidth;
+        const height = video.videoHeight;
+
+        if (width > 0 && height > 0) {
+          if (canvas.width !== width) canvas.width = width;
+          if (canvas.height !== height) canvas.height = height;
+
+          try {
+            const predictions = await model.detect(video, 20, 0.5);
+            if (!active) return;
+
+            const context = canvas.getContext("2d");
+            if (context) renderPredictions(predictions, context);
+          } catch (cause) {
+            if (active) {
+              setError(
+                cause instanceof Error
+                  ? `Detection failed: ${cause.message}`
+                  : "Object detection failed.",
+              );
+              return;
+            }
+          }
         }
-    }
+      }
 
-    const showmyVideo = () => {
-        if (
-            webcamRef.current !== null &&
-            webcamRef.current.video?.readyState === 4
-        ) {
-            const myVideoWidth = webcamRef.current.video.videoWidth;
-            const myVideoHeight = webcamRef.current.video.videoHeight;
-
-            webcamRef.current.video.width = myVideoWidth;
-            webcamRef.current.video.height = myVideoHeight;
-        }
+      if (active) animationFrame = requestAnimationFrame(detectFrame);
     };
 
-    useEffect(() => {
-        runCoco();
-        showmyVideo();
+    animationFrame = requestAnimationFrame(detectFrame);
 
-        return () => {
-            if (detectInterval) {
-                clearInterval(detectInterval);
-            }
-        };
-    }, []);
+    return () => {
+      active = false;
+      cancelAnimationFrame(animationFrame);
+    };
+  }, [modelReady, cameraReady, facingMode]);
 
-    return (
-        <div className="mt-8">
-            {isLoading ? (
-                <div className="gradient-text">Loading AI Model...</div>
-            ) : (
-                <div className="relative flex justify-center items-center gradient p-1.5 rounded-md">
-                    <Webcam
-                        ref={webcamRef}
-                        className="rounded-md w-full lg:h-[720px]"
-                        muted
-                        videoConstraints={{
-                            facingMode: facingMode
-                        }}
-                    />
-                    {/* canvas */}
-                    <canvas
-                        ref={canvasRef}
-                        className="absolute top-0 left-0 z-99999 w-full lg:h-[720px]"
-                    />
-                    <div className="absolute bottom-0 right-0 p-4">
-                        <button onClick={() => setFacingMode(facingMode === "user" ? "environment" : "user")}>
-                            Switch to {facingMode === "user" ? "environment" : "user"} camera
-                        </button>
-                    </div>
-                </div>
-            )}
-        </div>
-    );
-};
+  return (
+    <section className="mt-8 w-full" aria-label="Live object detection">
+      <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-muted-foreground" role="status">
+          {!modelReady
+            ? "Loading the COCO-SSD model…"
+            : !cameraReady
+              ? "Waiting for camera permission…"
+              : "Detection is running"}
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setCameraReady(false);
+            setFacingMode((current) =>
+              current === "user" ? "environment" : "user",
+            );
+          }}
+          className="rounded-md border px-3 py-2 text-sm"
+          disabled={!modelReady}
+        >
+          Switch to {facingMode === "user" ? "rear" : "front"} camera
+        </button>
+      </div>
 
-export default ObjectDetection;
+      {error && (
+        <p className="mb-3 rounded-md border border-red-500/40 bg-red-500/10 p-3 text-sm text-red-700" role="alert">
+          {error}
+        </p>
+      )}
+
+      <div className="relative overflow-hidden rounded-md bg-black">
+        <Webcam
+          ref={webcamRef}
+          audio={false}
+          muted
+          mirrored={facingMode === "user"}
+          onUserMedia={handleUserMedia}
+          onUserMediaError={handleUserMediaError}
+          videoConstraints={{ facingMode }}
+          className="block h-auto max-h-[720px] w-full object-contain"
+        />
+        <canvas
+          ref={canvasRef}
+          aria-label="Object detection bounding boxes"
+          className="pointer-events-none absolute inset-0 h-full w-full"
+        />
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Camera frames are processed in your browser using TensorFlow.js.
+      </p>
+    </section>
+  );
+}
